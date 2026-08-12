@@ -1,0 +1,437 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Another Me · 人格与记忆聊天系统</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%236366f1'/%3E%3Ctext x='16' y='23' font-size='18' text-anchor='middle' fill='white' font-family='sans-serif'%3EA%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header id="topbar">
+  <div class="brand"><span class="logo">A</span> Another Me <span class="ver">MVP</span></div>
+  <div class="top-status">
+    <span id="api-status" class="badge warn">未配置 API Key</span>
+    <span id="import-status" class="badge">—</span>
+  </div>
+  <nav id="tabs">
+    <button data-tab="chat" class="active">对话</button>
+    <button data-tab="import">导入</button>
+    <button data-tab="memory">记忆</button>
+    <button data-tab="people">人物</button>
+    <button data-tab="persona">人格</button>
+    <button data-tab="qq">QQ 接口</button>
+    <button data-tab="settings">设置</button>
+  </nav>
+</header>
+
+<main>
+  <!-- ======================= 对话 ======================= -->
+  <section id="tab-chat" class="tab active">
+    <div id="chat-sidebar">
+      <div class="side-search">
+        <input id="conv-search" type="text" placeholder="搜索会话…">
+        <div class="seg">
+          <button data-type="" class="active">全部</button>
+          <button data-type="private">私聊</button>
+          <button data-type="group">群聊</button>
+        </div>
+      </div>
+      <div id="conv-list" class="list"></div>
+    </div>
+    <div id="chat-main">
+      <div id="chat-header">
+        <div>
+          <strong id="chat-title">请选择一个会话</strong>
+          <div id="chat-sub" class="muted"></div>
+        </div>
+        <div id="chat-actions"></div>
+      </div>
+      <div id="chat-history"><div class="empty">从左侧选择私聊或群聊，开始对话</div></div>
+      <div id="chat-composer">
+        <div class="composer-row">
+          <textarea id="incoming" rows="2" placeholder="对方发来的最新消息（或你想模拟的对话场景）…"></textarea>
+          <div class="composer-side">
+            <label class="inline small">时期
+              <select id="period"><option value="current">current（现在）</option></select>
+            </label>
+            <label class="thinking-option" for="deep-thinking" title="请求服务商启用推理模式；会更慢并消耗更多 token">
+              <input id="deep-thinking" type="checkbox">
+              <span>深度思考</span>
+            </label>
+            <button id="btn-clear-sim">清空模拟上下文</button>
+            <button id="btn-generate" class="primary">生成候选回复</button>
+          </div>
+        </div>
+        <div id="candidates"></div>
+        <details id="llm-trace" class="llm-trace hidden">
+          <summary>
+            <span>模型调用详情</span>
+            <span id="llm-trace-summary" class="muted">等待调用</span>
+          </summary>
+          <div class="llm-trace-body">
+            <p class="trace-privacy-note">这里显示实际发送给 AI API 的完整输入与原始响应，可能包含私密聊天、记忆和人格内容，仅应在本机查看。内部隐藏思维链无法读取；“思考”页只显示服务商明确返回的 reasoning 内容和模型生成的可审计决策摘要。</p>
+            <div class="trace-toolbar">
+              <div id="llm-trace-tabs" class="trace-tabs" role="tablist" aria-label="模型调用追踪">
+                <button type="button" role="tab" data-trace-tab="overview" aria-selected="true" tabindex="0">概览</button>
+                <button type="button" role="tab" data-trace-tab="reasoning" aria-selected="false" tabindex="-1">思考与摘要</button>
+                <button type="button" role="tab" data-trace-tab="request" aria-selected="false" tabindex="-1">完整输入</button>
+                <button type="button" role="tab" data-trace-tab="response" aria-selected="false" tabindex="-1">原始输出</button>
+                <button type="button" role="tab" data-trace-tab="parsed" aria-selected="false" tabindex="-1">解析结果</button>
+              </div>
+              <button id="btn-copy-llm-trace" type="button">复制当前页</button>
+            </div>
+            <div id="llm-trace-panel" class="llm-trace-panel" role="tabpanel" tabindex="0"></div>
+          </div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= 导入 ======================= -->
+  <section id="tab-import" class="tab">
+    <div class="page">
+      <div class="cards" id="import-cards"></div>
+      <div class="toolbar">
+        <button id="btn-scan">扫描数据目录</button>
+        <button id="btn-import" class="primary">开始导入</button>
+        <button id="btn-cancel">取消</button>
+        <label class="inline"><input type="checkbox" id="finalize" checked> 导入后生成对话片段</label>
+        <span class="muted">（首次全量导入 90 万条消息可能需要几分钟，可随时刷新查看进度）</span>
+      </div>
+      <div id="import-progress" class="progress hidden">
+        <div class="bar"><div class="fill" id="import-fill"></div></div>
+        <div id="import-message" class="muted"></div>
+      </div>
+      <div id="import-table-wrap"><table id="import-table"></table></div>
+    </div>
+  </section>
+
+  <!-- ======================= 记忆 ======================= -->
+  <section id="tab-memory" class="tab">
+    <div class="page">
+      <div class="toolbar">
+        <select id="mem-type">
+          <option value="">全部类型</option>
+          <option>episodic</option><option>person</option><option>group</option>
+          <option>self</option><option>strategy</option><option>fact</option>
+        </select>
+        <select id="mem-status">
+          <option value="">全部状态</option>
+          <option>auto</option><option>pending</option><option>approved</option>
+          <option>rejected</option><option>edited</option>
+        </select>
+        <input id="mem-search" type="text" placeholder="搜索记忆内容…">
+        <button id="btn-mem-search">搜索</button>
+        <span class="spacer"></span>
+        <button id="btn-extract">规则提取记忆</button>
+        <button id="btn-distill">LLM 蒸馏记忆</button>
+        <input id="distill-limit" type="number" value="20" title="蒸馏条数" style="width:70px">
+        <span class="spacer"></span>
+        <button id="btn-embed" class="primary">构建向量索引</button>
+        <button id="btn-embed-cancel">取消</button>
+        <span id="embed-stats" class="muted"></span>
+      </div>
+      <div id="embed-progress" class="progress hidden">
+        <div class="bar"><div class="fill" id="embed-fill"></div></div>
+        <div id="embed-message" class="muted"></div>
+      </div>
+      <div id="memory-list" class="list wide"></div>
+    </div>
+  </section>
+
+  <!-- ======================= 人物 ======================= -->
+  <section id="tab-people" class="tab">
+    <div class="split">
+      <div class="side">
+        <div class="side-search"><input id="people-search" placeholder="搜索人物…"></div>
+        <div id="people-list" class="list"></div>
+      </div>
+      <div id="people-detail" class="detail"><div class="empty">选择一个人物查看画像</div></div>
+    </div>
+  </section>
+
+  <!-- ======================= 人格 ======================= -->
+  <section id="tab-persona" class="tab">
+    <div class="page">
+      <div class="toolbar">
+        <button id="btn-persona-rebuild">重新生成统计人格</button>
+        <button id="btn-persona-llm">LLM 精炼人格</button>
+        <button id="btn-distill-persona" class="primary">AI 蒸馏人格（证据分层）</button>
+        <span class="muted">蒸馏 = Chat2AI 结构：peer_before→owner_reply 配对 → 脱敏 → 近期分层采样(45/25/30) → 分批观察 → 综合档案。会调用模型，需 API Key。</span>
+      </div>
+      <div id="distill-progress" class="progress hidden">
+        <div class="bar"><div class="fill" id="distill-fill"></div></div>
+        <div id="distill-message" class="muted"></div>
+      </div>
+      <section class="persona-distill-panel" aria-labelledby="conversation-persona-title">
+        <h3 id="conversation-persona-title">聊天分层人格</h3>
+        <p class="muted">按“时期人格 → 聊天子人格 → 状态人格”蒸馏。每个状态片段最多 100 条、每个聊天时期最多 10 段；超过 1000 条时使用 10 个均匀分布的连续窗口。</p>
+        <div class="toolbar persona-distill-controls">
+          <label for="conversation-persona-scope">聊天范围</label>
+          <select id="conversation-persona-scope">
+            <option value="current">对话页当前所选聊天</option>
+            <option value="all">全部聊天</option>
+          </select>
+          <label for="conversation-persona-period">时期</label>
+          <select id="conversation-persona-period"><option value="current">current（全部历史）</option></select>
+          <label class="inline"><input id="conversation-persona-all-periods" type="checkbox"> 所有时期</label>
+          <label for="conversation-persona-concurrency">API 并发数</label>
+          <input id="conversation-persona-concurrency" type="number" inputmode="numeric" min="1" max="1000" value="4" aria-describedby="conversation-persona-concurrency-help">
+          <button id="btn-distill-conversation-persona" class="primary">开始分层蒸馏</button>
+          <button id="btn-cancel-conversation-persona">取消</button>
+        </div>
+        <p id="conversation-persona-concurrency-help" class="cost-warning">“全部聊天”或“所有时期”会产生多次 AI API 调用；高并发可能触发服务商限流或瞬间消耗较多额度。范围 1–1000，默认 4，可随时取消。</p>
+        <div id="conversation-persona-progress" class="progress hidden" role="status" aria-live="polite">
+          <div class="bar"><div class="fill" id="conversation-persona-fill"></div></div>
+          <div id="conversation-persona-message" class="muted"></div>
+        </div>
+        <div class="persona-result-heading">
+          <h4>已蒸馏结果</h4>
+          <span class="muted">选择一条结果查看完整 Markdown 与结构化数据</span>
+        </div>
+        <div id="conversation-persona-results" class="list wide"></div>
+        <section id="conversation-persona-detail" class="hierarchy-detail hidden" aria-labelledby="conversation-persona-detail-title">
+          <header id="conversation-persona-detail-header" class="hierarchy-detail-header"></header>
+          <div class="hierarchy-view-toolbar">
+            <div id="conversation-persona-tabs" class="hierarchy-tabs" role="tablist" aria-label="分层人格内容"></div>
+            <div class="hierarchy-view-actions" aria-label="查看方式">
+              <button id="btn-persona-rendered" type="button" aria-pressed="true">渲染</button>
+              <button id="btn-persona-source" type="button" aria-pressed="false">原文</button>
+              <button id="btn-persona-copy" type="button">复制当前内容</button>
+            </div>
+          </div>
+          <div id="conversation-persona-detail-panel" class="hierarchy-detail-panel" role="tabpanel" tabindex="0"></div>
+        </section>
+      </section>
+      <div id="corrections-box" class="hidden">
+        <h3>纠错（corrections.json）<span class="muted">—— 明确纠错在对应场景优先级最高</span></h3>
+        <textarea id="corrections-text" rows="6" spellcheck="false" placeholder='[{"scene": "对方道歉时", "wrong": "一直追问原因", "correct": "简短接受并转移话题"}]'></textarea>
+        <div class="toolbar"><button id="btn-save-corrections">保存纠错</button><span id="corrections-msg" class="muted"></span></div>
+      </div>
+      <section class="global-persona-files" aria-labelledby="global-persona-files-title">
+        <h3 id="global-persona-files-title">全局人格文件</h3>
+        <div id="persona-content"></div>
+      </section>
+    </div>
+  </section>
+
+  <!-- ======================= QQ 控制 ======================= -->
+  <section id="tab-qq" class="tab">
+    <div class="page">
+      <div class="qq-guide" aria-labelledby="qq-guide-title">
+        <div>
+          <h2 id="qq-guide-title">SnowLuma · QQ 接口</h2>
+          <p>直接通过本机 SnowLuma 读取历史与实时消息并发送，不使用截图、视觉识别或 QQ 桌面控件。</p>
+        </div>
+        <div class="qq-guide-steps" aria-label="使用步骤">
+          <span><b>1</b> 登录 SnowLuma</span>
+          <span><b>2</b> 手动选择私聊或群聊</span>
+          <span><b>3</b> 选择实际回复目标</span>
+        </div>
+      </div>
+      <div class="cards" id="qq-cards"></div>
+      <div class="toolbar">
+        <button id="btn-qq-refresh">刷新 SnowLuma 状态</button>
+        <span id="qq-msg" class="muted" role="status" aria-live="polite"></span>
+      </div>
+      <section class="auto-reply-panel" aria-labelledby="auto-reply-title">
+        <div class="auto-reply-head">
+          <div>
+            <h3 id="auto-reply-title">全自动回复</h3>
+            <span id="auto-state" class="badge">已关闭</span>
+          </div>
+          <label class="toggle-control" for="auto-enable">
+            <input id="auto-enable" type="checkbox" role="switch">
+            <span class="toggle-track" aria-hidden="true"><span></span></span>
+            <span>启用</span>
+          </label>
+        </div>
+        <div class="auto-reply-controls">
+          <div class="auto-control-row">
+            <span class="auto-target-label">实际 QQ 目标</span>
+            <div id="auto-target-type" class="seg auto-target-mode" role="group" aria-label="实际 QQ 目标类型">
+              <button type="button" data-type="private" aria-pressed="false">私聊</button>
+              <button type="button" data-type="group" aria-pressed="false">群聊</button>
+            </div>
+            <label class="sr-only" for="auto-target">实际 QQ 目标</label>
+            <select id="auto-target" disabled>
+              <option value="">请先选择私聊或群聊</option>
+            </select>
+            <button id="btn-auto-target-refresh" type="button" disabled>刷新目标</button>
+          </div>
+          <div class="auto-control-row">
+            <label for="auto-conversation">参考风格会话</label>
+            <select id="auto-conversation">
+              <option value="">请选择风格来源</option>
+            </select>
+            <span id="auto-chat-type" class="tag">未选择</span>
+            <button id="btn-auto-probe" disabled>查看最近消息</button>
+          </div>
+          <div class="auto-control-row">
+            <label for="auto-period">参考时期</label>
+            <select id="auto-period"><option value="current">current（现在）</option></select>
+            <span class="muted">依次加载该时期总人格、这个聊天的子人格和当前状态人格。</span>
+          </div>
+          <div class="auto-control-row">
+            <label class="thinking-option auto-thinking-option" for="auto-deep-thinking" title="请求服务商为每次自动回复决策启用推理模式">
+              <input id="auto-deep-thinking" type="checkbox">
+              <span>自动回复使用深度思考</span>
+            </label>
+            <span class="muted">开启后每次模型判断会更慢并消耗更多 token；启用自动回复期间不可修改。</span>
+          </div>
+        </div>
+        <div id="auto-summary" class="auto-summary muted" role="status" aria-live="polite">连接 SnowLuma，并分别选择实际目标和参考风格后可启用</div>
+        <div id="auto-probe" class="auto-probe hidden"></div>
+        <div id="auto-logs" class="auto-logs"></div>
+        <details id="auto-llm-trace" class="llm-trace auto-llm-trace">
+          <summary>
+            <span>自动回复模型调用详情</span>
+            <span id="auto-trace-summary" class="muted">还没有模型调用</span>
+          </summary>
+          <div class="llm-trace-body">
+            <p class="trace-privacy-note">这里显示自动回复实际发送给 AI API 的完整输入与原始响应，可能包含当前 QQ 消息、记忆和人格内容，仅应在本机查看。内部隐藏思维链无法读取；“思考”页只显示服务商明确返回的 reasoning 内容和模型生成的可审计决策摘要。</p>
+            <div class="auto-trace-picker">
+              <label for="auto-trace-select">选择模型调用</label>
+              <select id="auto-trace-select" disabled><option value="">暂无调用</option></select>
+            </div>
+            <div class="trace-toolbar">
+              <div id="auto-trace-tabs" class="trace-tabs" role="tablist" aria-label="自动回复模型调用追踪">
+                <button type="button" role="tab" data-auto-trace-tab="overview" aria-selected="true" tabindex="0">概览</button>
+                <button type="button" role="tab" data-auto-trace-tab="reasoning" aria-selected="false" tabindex="-1">思考与摘要</button>
+                <button type="button" role="tab" data-auto-trace-tab="request" aria-selected="false" tabindex="-1">完整输入</button>
+                <button type="button" role="tab" data-auto-trace-tab="response" aria-selected="false" tabindex="-1">原始输出</button>
+                <button type="button" role="tab" data-auto-trace-tab="parsed" aria-selected="false" tabindex="-1">决策与结果</button>
+              </div>
+              <button id="btn-copy-auto-trace" type="button" disabled>复制当前页</button>
+            </div>
+            <div id="auto-trace-panel" class="llm-trace-panel" role="tabpanel" tabindex="0">
+              <div class="empty compact">收到新消息并完成模型判断后，这里会出现调用详情。</div>
+            </div>
+          </div>
+        </details>
+      </section>
+      <div class="md" id="qq-locked"></div>
+      <h3>SnowLuma 连接日志</h3>
+      <div id="qq-logs" class="list wide"></div>
+      <h3>使用方法</h3>
+      <ul class="muted">
+        <li>1. 先启动并登录项目目录内的 SnowLuma，保持 OneBot HTTP 与 WebSocket 服务开启。</li>
+        <li>2. 手动选择实际目标是私聊还是群聊，再从 SnowLuma 目标列表中选择一个聊天。</li>
+        <li>3. “参考风格会话”只决定回复风格，可以故意选择与实际目标完全不同的会话。</li>
+        <li>4. 全自动回复只监听并发送到所选实际目标；是否停止由你手动控制，不检测 QQ 桌面聊天栏切换。</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ======================= 设置 ======================= -->
+  <section id="tab-settings" class="tab">
+    <div class="page narrow">
+      <h2>AI 模型设置（API Key 预留接口）</h2>
+      <p class="muted">配置后保存在本地 runtime/settings.json，仅用于请求你自己的模型服务。</p>
+      <div class="form">
+        <label>Provider（提供商）
+          <select id="set-provider">
+            <option value="openai_compatible">OpenAI 兼容（通用）</option>
+            <option value="deepseek">DeepSeek</option>
+            <option value="openai">OpenAI</option>
+            <option value="custom">自定义</option>
+          </select>
+        </label>
+        <label>Base URL
+          <input id="set-base" placeholder="https://api.deepseek.com/v1">
+        </label>
+        <label>API Key <span class="muted">（掩码显示，留空则不修改）</span>
+          <input id="set-key" type="password" placeholder="sk-...">
+        </label>
+        <label>对话模型
+          <input id="set-chat-model" placeholder="deepseek-chat">
+        </label>
+        <h3>向量检索（Embedding）</h3>
+        <label>向量模式
+          <select id="set-emb-mode">
+            <option value="off">关闭</option>
+            <option value="local">本地哈希（离线可用，推荐先试）</option>
+            <option value="api">API embedding（OpenAI 兼容，质量更好）</option>
+          </select>
+        </label>
+        <label>向量 Base URL（API 模式）
+          <input id="set-emb-base" placeholder="https://api.openai.com/v1 或其他兼容地址">
+        </label>
+        <label>向量 API Key（API 模式，掩码显示）
+          <input id="set-emb-key" type="password" placeholder="sk-...">
+        </label>
+        <label>向量模型（API 模式）
+          <input id="set-emb-model" placeholder="text-embedding-3-small">
+        </label>
+        <label>当前聊天上下文消息数
+          <input id="set-ctx" type="number" min="1" max="200" value="30">
+          <span class="field-help">自动回复读取当前 SnowLuma 目标最新 N 条消息，不读取“记忆库最新 30 条”。</span>
+        </label>
+        <label>连续自动发送上限
+          <input id="set-auto-limit" type="number" min="1" max="100" value="4">
+          <span class="field-help">达到上限后保持监听但不再自动发送，直到你手动发一条消息或重新开启。</span>
+        </label>
+        <label>自动回复重复检测历史条数
+          <input id="set-repeat-history" type="number" min="1" max="50" value="10">
+          <span class="field-help">只比较本次自动回复已发送的最近 N 条，不使用固定词表。</span>
+        </label>
+        <label>自动回复相似度阈值
+          <input id="set-repeat-similarity" type="number" min="0.5" max="1" step="0.01" value="0.88">
+          <span class="field-help">完全相同始终拦截；相似度达到此值时要求换一种表达。</span>
+        </label>
+        <label>重复时重新生成次数
+          <input id="set-repeat-retries" type="number" min="0" max="3" value="1">
+          <span class="field-help">重生成后仍重复则本轮等待，不强行发送。</span>
+        </label>
+        <label>允许玩梗复读的连续次数
+          <input id="set-echo-max" type="number" min="0" max="10" value="2">
+          <span class="field-help">只有模型明确判断为接梗时生效；0 表示完全禁止复读。</span>
+        </label>
+        <label>自动回复 frequency penalty
+          <input id="set-frequency-penalty" type="number" min="0" max="2" step="0.1" value="0.5">
+        </label>
+        <label>自动回复 presence penalty
+          <input id="set-presence-penalty" type="number" min="0" max="2" step="0.1" value="0.2">
+        </label>
+        <label>状态范围检索条数（70%）
+          <input id="set-state-results" type="number" min="1" max="20" value="5">
+        </label>
+        <label>聊天时期范围检索条数（30%）
+          <input id="set-period-results" type="number" min="1" max="20" value="5">
+        </label>
+        <label>聊天分层人格 API 并发数
+          <input id="set-persona-concurrency" type="number" inputmode="numeric" min="1" max="1000" value="4">
+          <span class="field-help">范围 1–1000。单个聊天最多约 10 个状态片段请求；批量蒸馏时更高并发才会充分生效。过高可能触发模型服务商限流。</span>
+        </label>
+        <label>候选回复数
+          <input id="set-cand" type="number" value="3">
+        </label>
+        <div class="toolbar">
+          <button id="btn-save-settings" class="primary">保存设置</button>
+          <button id="btn-test">测试连接</button>
+          <button id="btn-test-emb">测试向量接口</button>
+          <span id="settings-msg" class="muted"></span>
+        </div>
+      </div>
+      <h3>数据与隐私</h3>
+      <ul class="muted">
+        <li>聊天记录仅在本机解析与存储（SQLite：runtime/another_me.db）。</li>
+        <li>人格与记忆 Markdown 生成在 memory/ 目录，可人工修改。</li>
+        <li>未配置 API Key 时不会发起任何外部请求。</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<div id="modal" class="modal hidden">
+  <div class="modal-box">
+    <div class="modal-head"><strong id="modal-title">编辑记忆</strong><button class="x" id="modal-close">×</button></div>
+    <div class="modal-body" id="modal-body"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<script src="/app.js"></script>
+</body>
+</html>

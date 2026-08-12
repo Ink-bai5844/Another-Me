@@ -1,0 +1,31 @@
+﻿# 运行时数据（可删除重建）
+runtime/
+*.db
+*.db-wal
+*.db-shm
+__pycache__/
+*.pyc
+
+# Private chat exports and generated personal data
+data/
+memory/
+*.zip
+*.log
+
+# Local SnowLuma runtime, credentials, databases, and bundled binaries
+SnowLuma-v1.14.0-win-x64/
+snowluma*/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.secret
+
+# OS/editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

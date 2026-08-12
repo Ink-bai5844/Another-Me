@@ -1,0 +1,4 @@
+﻿# 核心功能零依赖（Python 标准库即可运行）
+# 可选增强：requests / numpy 通常已随环境安装
+requests>=2.20
+numpy>=1.20

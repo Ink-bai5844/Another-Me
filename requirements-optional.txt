@@ -1,0 +1,5 @@
+﻿# 可选依赖：桌面原生窗口（需 Windows WebView2 Runtime，Win10/11 一般自带）
+pywebview>=5.0
+
+# QQ 桌面控制（已安装到项目 vendor/ 目录，无需手动安装；如需重装）：
+# python -m pip install --target vendor uiautomation
